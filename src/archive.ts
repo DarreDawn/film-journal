@@ -14,6 +14,9 @@ export function today() {
 }
 export const monthName = (date: string) => new Date(date+'-01T12:00:00').toLocaleString('en-GB',{month:'long'})
 export const shortDate = (date: string) => new Date(date+'T12:00:00').toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+'.'
+export function filmCount(viewings: Viewing[]) {
+  return new Set(viewings.map(viewing => viewing.filmId)).size
+}
 export function timeline(a: Archive, year: string) {
   const months = new Map<string, Viewing[]>()
   const records = a.viewings.filter(v => v.date.startsWith(year+'-')).reverse().sort((x,y)=>y.date.localeCompare(x.date))
@@ -22,5 +25,5 @@ export function timeline(a: Archive, year: string) {
     if (!months.has(month)) months.set(month, [])
     months.get(month)!.push(v)
   }
-  return {months, count: records.length}
+  return {months, count: filmCount(records)}
 }

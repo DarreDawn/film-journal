@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react'
-import {Archive,Film,Viewing,today,timeline,monthName,shortDate} from './archive'
+import {Archive,Film,Viewing,today,timeline,filmCount,monthName,shortDate} from './archive'
 import Editor from './Editor'
 import Review from './Review'
 import './style.css'
@@ -91,7 +91,7 @@ export default function App({store, logout}:{store:JournalStore; logout?:()=>Pro
  {!a?<p role="status">{error?'读取失败':'正在读取档案…'}</p>:page==='journal'&&group?<section><div className="mast"><div><div className="eyebrow">Viewing journal</div><h1>{year}<span>.</span></h1></div><div className="counter">{String(group.count).padStart(2,'0')} <span>films watched</span></div></div>
  <div className="index"><label>年份 <select value={year} onChange={e=>{location.hash='journal';setYear(e.target.value)}}>{years.map(y=><option key={y}>{y}</option>)}</select></label><div>{Array.from(group.months.keys()).map(m=><button key={m} onClick={()=>document.getElementById('m-'+m)?.scrollIntoView()}>{monthName(m)}</button>)}</div></div>
  {group.count===0&&<div className="empty"><h2>{all.length?'这一年还没有观影记录':'还没有观影记录'}</h2><p>从一部电影和它的观影日期开始，影评可以稍后补上。</p><a className="textlink" href="#new">写下观影记录</a></div>}
- {Array.from(group.months,([m,items])=><section key={m} id={'m-'+m}><div className="month"><h2>{monthName(m)}.</h2><span>{String(items.length).padStart(2,'0')} films / {year}</span></div>{items.map(entry)}</section>)}</section>:
+ {Array.from(group.months,([m,items])=><section key={m} id={'m-'+m}><div className="month"><h2>{monthName(m)}.</h2><span>{String(filmCount(items)).padStart(2,'0')} films / {year}</span></div>{items.map(entry)}</section>)}</section>:
  editModes.includes(page)&&validEditor?<Editor scope={store.scope} key={page+id} mode={page} id={id??''} archive={a} finish={go} save={save}/>:
  page==='search'?<section><h1>Search Archive.</h1><label className="searchbox">关键词<input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="搜索片名、导演、影评或后记…"/></label>
  <div className="filters">{[['all','全部'],['cinema','院线'],['home','非院线'],['fav','收藏']].map(([s,l])=><button key={s} aria-pressed={only===s} onClick={()=>setOnly(s)}>{l}</button>)}</div><p className="meta">{matched.length} 条观影记录</p>
