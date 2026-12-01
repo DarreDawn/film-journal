@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from 'react'
-import {Archive,Film,Viewing,today,timeline,filmCount,monthName,shortDate} from './archive'
+import {Archive,Film,Viewing,today,timeline,journalPage,journalPageSize,filmCount,monthName,shortDate} from './archive'
 import Editor from './Editor'
 import Review from './Review'
 import './style.css'
@@ -24,6 +24,18 @@ export default function App({store, logout}:{store:JournalStore; logout?:()=>Pro
  const [page,id]=path
  const current=today().slice(0,4)
  const [year,setYear]=useState(current),[query,search]=useState(''),[only,setOnly]=useState('all')
+ const [oldestFirst,setOldestFirst]=useState(false)
+ const [requestedPage,setRequestedPage]=useState(1)
+ const group=React.useMemo(()=>a?timeline(a,year,oldestFirst):null,[a,year,oldestFirst])
+ const visible=journalPage(group?.records??[],requestedPage)
+ function clearAnchor(){
+   if(id){history.replaceState(null,'','#journal');setPath(['journal'])}
+ }
+ function changePage(number:number){
+   clearAnchor()
+   setRequestedPage(number)
+   document.getElementById('journal-index')?.scrollIntoView()
+ }
  const [sort,setSort]=useState('watched')
  const [prefs,setPrefs]=useState<typeof defaults>(()=>{try{return {...defaults,...JSON.parse(localStorage.getItem(settingsKey)||'{}')}}catch{return defaults}})
  useEffect(()=>{
@@ -42,9 +54,13 @@ export default function App({store, logout}:{store:JournalStore; logout?:()=>Pro
    if(page==='journal'&&id&&a){
      const viewing=a.viewings.find(v=>v.id===id)
      if(viewing&&viewing.date.slice(0,4)!==year){setYear(viewing.date.slice(0,4));return}
+     const index=group?.records.findIndex(v=>v.id===id)??-1
+     if(index<0)return
+     const targetPage=Math.floor(index/journalPageSize)+1
+     if(targetPage!==requestedPage){setRequestedPage(targetPage);return}
      document.getElementById('v-'+id)?.scrollIntoView()
    }
- },[page,id,a,year])
+ },[page,id,a,year,group,requestedPage])
  const save=async(edit:(draft:Archive)=>void,base=a)=>{
    if(!base) throw new Error('档案尚未加载')
    ++loadGeneration.current
@@ -57,7 +73,6 @@ export default function App({store, logout}:{store:JournalStore; logout?:()=>Pro
  const go=(id:string,date:string)=>{setYear(date.slice(0,4));location.hash='journal/'+id}
  const props={'--size':prefs.size+'px','--leading':prefs.leading,'--width':prefs.width+'em','--indent':prefs.indent+'em','--gap':prefs.gap+'em'} as React.CSSProperties
  const all=a?.viewings??[], years=Array.from(new Set([current,...all.map(v=>v.date.slice(0,4))])).sort().reverse()
- const group=a?timeline(a,year):null
  const watchedIds=new Set(all.map(v=>v.filmId))
  const galleryFilms=a?.films.filter(f=>watchedIds.has(f.id))??[]
  const latest=(f:Film)=>all.filter(v=>v.filmId===f.id).sort((a,b)=>b.date.localeCompare(a.date))
@@ -86,12 +101,13 @@ export default function App({store, logout}:{store:JournalStore; logout?:()=>Pro
  const editModes=['new','rewatch','edit','film','note','edit-note']
  const validEditor=page==='new'||(page==='edit-note'?a?.posts:page==='film'||page==='rewatch'?a?.films:all)?.some(x=>x.id===id)
  return <div className="shell" style={props}><header><a className="brand" href="#journal">Film Journal<span>.</span></a><nav aria-label="主导航">{pages.map(([slug,label])=><a key={slug} href={'#'+slug} aria-current={page===slug?'page':undefined}>{label}</a>)}<a className="primary" href="#new">＋ New Entry</a></nav></header>
- <div className="modebar">{logout?<><span>私人云端档案</span>　<button onClick={()=>logout().catch(()=>fail('退出失败，请重试。'))}>退出登录</button></>:<>本机演示档案 <span>仅存于此浏览器</span></>}</div>
+ <div className="modebar">{logout?<><span>Personal Archive</span>　<button onClick={()=>logout().catch(()=>fail('退出失败，请重试。'))}>退出登录</button></>:<>本机演示档案 <span>仅存于此浏览器</span></>}</div>
  {error&&<p role="alert">{error}</p>}
  {!a?<p role="status">{error?'读取失败':'正在读取档案…'}</p>:page==='journal'&&group?<section><div className="mast"><div><div className="eyebrow">Viewing journal</div><h1>{year}<span>.</span></h1></div><div className="counter">{String(group.count).padStart(2,'0')} <span>films watched</span></div></div>
- <div className="index"><label>年份 <select value={year} onChange={e=>{location.hash='journal';setYear(e.target.value)}}>{years.map(y=><option key={y}>{y}</option>)}</select></label><div>{Array.from(group.months.keys()).map(m=><button key={m} onClick={()=>document.getElementById('m-'+m)?.scrollIntoView()}>{monthName(m)}</button>)}</div></div>
+ <div className="index" id="journal-index"><div><label>年份 <select value={year} onChange={e=>{clearAnchor();setRequestedPage(1);setYear(e.target.value)}}>{years.map(y=><option key={y}>{y}</option>)}</select></label><label>排序 <select value={oldestFirst?'asc':'desc'} onChange={e=>{clearAnchor();setRequestedPage(1);setOldestFirst(e.target.value==='asc')}}><option value="desc">最新在前</option><option value="asc">最早在前</option></select></label></div><div>{Array.from(group.months.keys()).map(m=><button key={m} onClick={()=>{const target=group.months.get(m)![0].id;if(id===target)document.getElementById('v-'+target)?.scrollIntoView();else location.hash='journal/'+target}}>{monthName(m)}</button>)}</div></div>
  {group.count===0&&<div className="empty"><h2>{all.length?'这一年还没有观影记录':'还没有观影记录'}</h2><p>从一部电影和它的观影日期开始，影评可以稍后补上。</p><a className="textlink" href="#new">写下观影记录</a></div>}
- {Array.from(group.months,([m,items])=><section key={m} id={'m-'+m}><div className="month"><h2>{monthName(m)}.</h2><span>{String(filmCount(items)).padStart(2,'0')} films / {year}</span></div>{items.map(entry)}</section>)}</section>:
+ {Array.from(visible.months,([m,items])=><section key={m} id={'m-'+m}><div className="month"><h2>{monthName(m)}.</h2><span>{String(filmCount(group.months.get(m)!)).padStart(2,'0')} films / {year}</span></div>{items.map(entry)}</section>)}
+ {visible.total>1&&<div className="pagination" role="navigation" aria-label="档案分页"><button disabled={visible.number===1} onClick={()=>changePage(visible.number-1)}>上一页</button><span aria-live="polite">第 {visible.number} / {visible.total} 页</span><button disabled={visible.number===visible.total} onClick={()=>changePage(visible.number+1)}>下一页</button></div>}</section>:
  editModes.includes(page)&&validEditor?<Editor scope={store.scope} key={page+id} mode={page} id={id??''} archive={a} finish={go} save={save}/>:
  page==='search'?<section><h1>Search Archive.</h1><label className="searchbox">关键词<input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="搜索片名、导演、影评或后记…"/></label>
  <div className="filters">{[['all','全部'],['cinema','院线'],['home','非院线'],['fav','收藏']].map(([s,l])=><button key={s} aria-pressed={only===s} onClick={()=>setOnly(s)}>{l}</button>)}</div><p className="meta">{matched.length} 条观影记录</p>

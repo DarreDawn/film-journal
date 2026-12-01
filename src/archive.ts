@@ -17,13 +17,26 @@ export const shortDate = (date: string) => new Date(date+'T12:00:00').toLocaleDa
 export function filmCount(viewings: Viewing[]) {
   return new Set(viewings.map(viewing => viewing.filmId)).size
 }
-export function timeline(a: Archive, year: string) {
+function groupMonths(records: Viewing[]) {
   const months = new Map<string, Viewing[]>()
-  const records = a.viewings.filter(v => v.date.startsWith(year+'-')).reverse().sort((x,y)=>y.date.localeCompare(x.date))
   for (const v of records) {
     const month = v.date.slice(0,7)
     if (!months.has(month)) months.set(month, [])
     months.get(month)!.push(v)
   }
-  return {months, count: filmCount(records)}
+  return months
+}
+
+export const journalPageSize = 10
+export function timeline(a: Archive, year: string, oldestFirst = false) {
+  const records = a.viewings.filter(v => v.date.startsWith(year+'-')).reverse().sort((x,y)=>y.date.localeCompare(x.date))
+  if (oldestFirst) records.reverse()
+  return {months: groupMonths(records), records, count: filmCount(records)}
+}
+
+export function journalPage(records: Viewing[], requested: number) {
+  const total = Math.max(1, Math.ceil(records.length / journalPageSize))
+  const number = Math.min(Math.max(1, requested), total)
+  const start = (number - 1) * journalPageSize
+  return {number, total, months: groupMonths(records.slice(start, start + journalPageSize))}
 }
