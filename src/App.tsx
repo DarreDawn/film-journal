@@ -58,6 +58,8 @@ export default function App({store, logout}:{store:JournalStore; logout?:()=>Pro
  const props={'--size':prefs.size+'px','--leading':prefs.leading,'--width':prefs.width+'em','--indent':prefs.indent+'em','--gap':prefs.gap+'em'} as React.CSSProperties
  const all=a?.viewings??[], years=Array.from(new Set([current,...all.map(v=>v.date.slice(0,4))])).sort().reverse()
  const group=a?timeline(a,year):null
+ const watchedIds=new Set(all.map(v=>v.filmId))
+ const galleryFilms=a?.films.filter(f=>watchedIds.has(f.id))??[]
  const latest=(f:Film)=>all.filter(v=>v.filmId===f.id).sort((a,b)=>b.date.localeCompare(a.date))
  function entry(v:Viewing){
    if(!a)return null
@@ -68,7 +70,7 @@ export default function App({store, logout}:{store:JournalStore; logout?:()=>Pro
      <div className="row"><time>{shortDate(v.date)}</time><details><summary aria-label="观影记录操作">···</summary><div className="menu">
        <a href={'#edit/'+v.id}>编辑观影记录</a><a href={'#film/'+f.id}>编辑电影资料</a><a href={'#rewatch/'+f.id}>添加重看</a>
        <button onClick={()=>action(a=>{const film=a.films.find(x=>x.id===f.id)!;film.favorite=!film.favorite})}>{f.favorite?'取消收藏':'收藏电影'}</button>
-       <button onClick={()=>{if(confirm('删除这次观影及其 '+notes.length+' 篇后记？其他观影记录将保留。'))action(a=>{a.viewings=a.viewings.filter(x=>x.id!==v.id);a.posts=a.posts.filter(x=>x.viewingId!==v.id)})}}>删除观影记录</button></div></details></div>
+       <button onClick={()=>{if(confirm(times.length===1?'删除《'+f.title+'》最后一次观影？该片资料、收藏状态及这次观影的 '+notes.length+' 篇后记也会删除。':'删除这次观影及其 '+notes.length+' 篇后记？该片其他观影记录会保留。'))action(a=>{a.viewings=a.viewings.filter(x=>x.id!==v.id);a.posts=a.posts.filter(x=>x.viewingId!==v.id)})}}>删除观影记录</button></div></details></div>
      <h3>{f.title}</h3>{f.chinese&&<div>{f.chinese}</div>}
      <p className="meta">{[f.director,f.genres,v.cinema?'In Cinema':f.year,times[0]?.id!==v.id?'Rewatch':'',f.favorite?'已收藏':''].filter(Boolean).join(' · ')}</p>
      <Review text={v.review}/>
@@ -95,7 +97,7 @@ export default function App({store, logout}:{store:JournalStore; logout?:()=>Pro
  <div className="filters">{[['all','全部'],['cinema','院线'],['home','非院线'],['fav','收藏']].map(([s,l])=><button key={s} aria-pressed={only===s} onClick={()=>setOnly(s)}>{l}</button>)}</div><p className="meta">{matched.length} 条观影记录</p>
  {matched.map(v=>{const f=a.films.find(f=>f.id===v.filmId)!;return <a className="result" key={v.id} href={'#journal/'+v.id}><div><strong>{f.title}</strong><p>{[f.chinese,f.director,f.year].filter(Boolean).join(' · ')}</p></div><time>{v.date}</time></a>})}</section>:
  page==='gallery'?<section><div className="row"><h1>Gallery.</h1><label>排序 <select value={sort} onChange={e=>setSort(e.target.value)}><option value="watched">观影日期</option><option value="year">上映年份</option><option value="title">片名</option></select></label></div>
- {a.films.length===0&&<p className="empty">保存第一条观影记录后，电影海报会出现在这里。</p>}<div className="grid">{[...a.films].sort((a,b)=>sort==='title'?a.title.localeCompare(b.title):sort==='year'?b.year.localeCompare(a.year):(latest(b)[0]?.date??'').localeCompare(latest(a)[0]?.date??'')).map(f=><div key={f.id}><a href={latest(f)[0]?'#journal/'+latest(f)[0].id:'#rewatch/'+f.id}><Poster film={f}/><strong>{f.title}</strong></a><small>{f.year}</small>{latest(f).length>1&&<details><summary>选择观影记录</summary>{latest(f).map(v=><p key={v.id}><a href={'#journal/'+v.id}>{v.date}</a></p>)}</details>}</div>)}</div></section>:
+ {galleryFilms.length===0&&<p className="empty">保存第一条观影记录后，电影海报会出现在这里。</p>}<div className="grid">{galleryFilms.sort((a,b)=>sort==='title'?a.title.localeCompare(b.title):sort==='year'?b.year.localeCompare(a.year):(latest(b)[0]?.date??'').localeCompare(latest(a)[0]?.date??'')).map(f=><div key={f.id}><a href={latest(f)[0]?'#journal/'+latest(f)[0].id:'#rewatch/'+f.id}><Poster film={f}/><strong>{f.title}</strong></a><small>{f.year}</small>{latest(f).length>1&&<details><summary>选择观影记录</summary>{latest(f).map(v=><p key={v.id}><a href={'#journal/'+v.id}>{v.date}</a></p>)}</details>}</div>)}</div></section>:
  page==='settings'?<section className="editor"><h1>Settings.</h1><p className="meta"><a href="https://www.themoviedb.org/" rel="noreferrer" target="_blank">TMDB</a> · This product uses the TMDB API but is not endorsed or certified by TMDB.</p><h2>阅读排版</h2>{([['size','正文字号',14,26,1,'px'],['leading','行高',1.3,2.4,.1,''],['width','正文最大宽度',24,60,1,'em'],['indent','首行缩进',0,3,.5,'em'],['gap','段落间距',0,2,.1,'em']] as const).map(([k,label,min,max,step,unit])=><label className="range" key={k}>{label}<input type="range" min={min} max={max} step={step} value={prefs[k]} onChange={e=>{const next={...prefs,[k]:+e.target.value};setPrefs(next);try{localStorage.setItem(settingsKey,JSON.stringify(next))}catch{fail('阅读偏好未能保存。')}}}/><output>{prefs[k]}{unit}</output></label>)}<Review text={'散场以后，有些画面会在记忆里停留很久。\n\n下一次重看，也许会从另一个细节开始。'}/></section>:<p>未找到该记录。 <a href="#journal">返回 Journal</a></p>}
  <footer>Film Journal<span>私人观影档案</span></footer></div>
 }
