@@ -19,4 +19,8 @@
 3. 首页已配置此项目的 URL 和 publishable key。切换项目时复制 `.env.example` 为 `.env.local` 并填入新的公开配置；重新启动或构建即可生效。
 4. 登录并保存一条记录，刷新并在另一台设备登录同一账户，检查观影日期、正文与后记。退出后应回到登录页。
 5. 正式档案存于关系表。保存通过一条 PostgreSQL 事务提交，检查被修改行是否过期。冲突时草稿保留在当前设备。阅读偏好和草稿按项目与账户在本机隔离。
-6. 已有本机演示数据继续从 demo.html 读取。TMDB、云端海报、完整备份与恢复及 Pages 发布将在后续阶段接入。
+6. 已有本机演示数据继续从 demo.html 读取。TMDB、云端海报、完整备份与恢复将在后续阶段接入。
+
+## GitHub Pages
+
+在仓库 Settings → Pages 中将 Source 设为 GitHub Actions。推送到 main 会触发安装依赖、类型检查、构建和部署；也可在 Actions 中手动运行 Deploy Film Journal to Pages。工作流只发布 dist。正式入口为 https://darredawn.github.io/film-journal/ 。在手机浏览器用相同的 Film Journal 账户登录，即可读取已保存的云端记录。
