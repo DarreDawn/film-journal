@@ -1,4 +1,5 @@
 export interface Film {
+  tmdbId?:number|null; english?:string; releaseDate?:string; language?:string; runtime?:string; countries?:string
   id: string; title: string; chinese: string; year: string; director: string;
   genres: string; poster: string; favorite: boolean
 }

@@ -1,0 +1,3 @@
+[functions.tmdb]
+# Auth is checked against /auth/v1/user inside the function (supports current signing keys).
+verify_jwt = false

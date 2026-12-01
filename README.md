@@ -24,3 +24,14 @@
 ## GitHub Pages
 
 在仓库 Settings → Pages 中将 Source 设为 GitHub Actions。推送到 main 会触发安装依赖、类型检查、构建和部署；也可在 Actions 中手动运行 Deploy Film Journal to Pages。工作流只发布 dist。正式入口为 https://darredawn.github.io/film-journal/ 。在手机浏览器用相同的 Film Journal 账户登录，即可读取已保存的云端记录。
+
+## TMDB 搜索
+
+在现有项目的 SQL Editor 中执行一次 `supabase/migrations/202612010003_tmdb.sql`。此迁移扩展现有电影资料与保存函数，保留已有记录。
+在 Supabase 的 Edge Function Secrets 添加 `TMDB_READ_ACCESS_TOKEN`，值为 TMDB 的 API Read Access Token。将 `supabase/functions/tmdb/index.ts` 部署为名为 `tmdb` 的 Edge Function。使用 Dashboard 编辑器时关闭 Verify JWT with legacy secret；函数在发起 TMDB 请求前会用 Supabase Auth 核验用户。使用已登录的 CLI 时可执行：
+
+```sh
+supabase functions deploy tmdb --project-ref pdbjlikjltdhmtcfivfr
+```
+
+登录网站后，在 New Entry 中按片名搜索。已关联的 TMDB ID 将直接复用电影资料。以前手动录入的电影，可以在选片后通过关联下拉框指定；已有译名等资料优先保留。保存只增加本次观影。接口不可用时仍可手动录入。

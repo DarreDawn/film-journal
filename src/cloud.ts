@@ -28,7 +28,14 @@ export function cloudStore(userId:string):JournalStore {
         }
         for(const row of previous.values()) deletions.push({collection,before:row,after:null})
       }
-      const {data,error}=await supabase.rpc('save_journal',{changes:[...changes,...deletions.reverse()]})
+      const extendedFilm=changes.some(change=>{
+        if(change.collection!=='films'||!('title' in change.after))return false
+        const film=change.after
+        return Boolean(change.before && 'tmdbId' in change.before || film.tmdbId ||
+          film.english || film.runtime || film.language || film.releaseDate || film.countries)
+      })
+      const rpc=extendedFilm?'save_journal_v2':'save_journal'
+      const {data,error}=await supabase.rpc(rpc,{changes:[...changes,...deletions.reverse()]})
       if(error) throw new Error(error.message)
       return data as Archive
     }
