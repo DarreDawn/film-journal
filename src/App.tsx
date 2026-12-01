@@ -1,0 +1,101 @@
+import React,{useEffect,useState} from 'react'
+import {Archive,Film,Viewing,today,timeline,monthName,shortDate} from './archive'
+import Editor from './Editor'
+import Review from './Review'
+import './style.css'
+
+const pages=[['journal','Journal'],['gallery','Gallery'],['search','Search'],['settings','Settings']]
+function route(){return decodeURI(location.hash.slice(1)||'journal').split('/')}
+function Poster({film}:{film:Film}){
+  const [failed,setFailed]=useState(false)
+  useEffect(()=>setFailed(false),[film.poster])
+  return film.poster&&!failed?<img className="poster" loading="lazy" src={film.poster} alt={film.title+' 海报'} onError={()=>setFailed(true)}/>:<div className="placeholder poster" aria-label="暂无海报"><span>{film.title}</span></div>
+}
+const defaults={size:18,leading:1.8,width:40,indent:2,gap:0.8}
+export interface JournalStore {
+  scope: string
+  read(): Promise<Archive>
+  save(base:Archive, edit:(draft:Archive)=>void):Promise<Archive>
+}
+export default function App({store, logout}:{store:JournalStore; logout?:()=>Promise<void>}){
+ const settingsKey=store.scope+'-settings'
+ const loadGeneration=React.useRef(0)
+ const [path,setPath]=useState(route),[a,setArchive]=useState<Archive|null>(null),[error,fail]=useState('')
+ const [page,id]=path
+ const current=today().slice(0,4)
+ const [year,setYear]=useState(current),[query,search]=useState(''),[only,setOnly]=useState('all')
+ const [sort,setSort]=useState('watched')
+ const [prefs,setPrefs]=useState<typeof defaults>(()=>{try{return {...defaults,...JSON.parse(localStorage.getItem(settingsKey)||'{}')}}catch{return defaults}})
+ useEffect(()=>{
+   const load=async()=>{
+     const generation=++loadGeneration.current
+     try {
+       const data=await store.read()
+       if(generation===loadGeneration.current){setArchive(data);fail('')}
+     } catch {if(generation===loadGeneration.current) fail('无法读取档案。请检查网络连接及数据库初始化状态。')}
+   }
+   const nav=()=>{setPath(route());window.scrollTo(0,0)}
+   load();window.addEventListener('hashchange',nav);window.addEventListener('focus',load)
+   return ()=>{loadGeneration.current++;window.removeEventListener('hashchange',nav);window.removeEventListener('focus',load)}
+ },[])
+ useEffect(()=>{
+   if(page==='journal'&&id&&a){
+     const viewing=a.viewings.find(v=>v.id===id)
+     if(viewing&&viewing.date.slice(0,4)!==year){setYear(viewing.date.slice(0,4));return}
+     document.getElementById('v-'+id)?.scrollIntoView()
+   }
+ },[page,id,a,year])
+ const save=async(edit:(draft:Archive)=>void,base=a)=>{
+   if(!base) throw new Error('档案尚未加载')
+   ++loadGeneration.current
+   const result=await store.save(base,edit)
+   ++loadGeneration.current
+   setArchive(result)
+   fail('')
+ }
+ function action(edit:(a:Archive)=>void){save(edit).catch(()=>fail('修改未能保存，请重试。'))}
+ const go=(id:string,date:string)=>{setYear(date.slice(0,4));location.hash='journal/'+id}
+ const props={'--size':prefs.size+'px','--leading':prefs.leading,'--width':prefs.width+'em','--indent':prefs.indent+'em','--gap':prefs.gap+'em'} as React.CSSProperties
+ const all=a?.viewings??[], years=Array.from(new Set([current,...all.map(v=>v.date.slice(0,4))])).sort().reverse()
+ const group=a?timeline(a,year):null
+ const latest=(f:Film)=>all.filter(v=>v.filmId===f.id).sort((a,b)=>b.date.localeCompare(a.date))
+ function entry(v:Viewing){
+   if(!a)return null
+   const f=a.films.find(f=>f.id===v.filmId)!
+   const notes=a.posts.filter(p=>p.viewingId===v.id).sort((a,b)=>a.date.localeCompare(b.date))
+   const times=latest(f).reverse()
+   return <article id={'v-'+v.id} key={v.id} className="entry"><Poster film={f}/><div className="copy">
+     <div className="row"><time>{shortDate(v.date)}</time><details><summary aria-label="观影记录操作">···</summary><div className="menu">
+       <a href={'#edit/'+v.id}>编辑观影记录</a><a href={'#film/'+f.id}>编辑电影资料</a><a href={'#rewatch/'+f.id}>添加重看</a>
+       <button onClick={()=>action(a=>{const film=a.films.find(x=>x.id===f.id)!;film.favorite=!film.favorite})}>{f.favorite?'取消收藏':'收藏电影'}</button>
+       <button onClick={()=>{if(confirm('删除这次观影及其 '+notes.length+' 篇后记？其他观影记录将保留。'))action(a=>{a.viewings=a.viewings.filter(x=>x.id!==v.id);a.posts=a.posts.filter(x=>x.viewingId!==v.id)})}}>删除观影记录</button></div></details></div>
+     <h3>{f.title}</h3>{f.chinese&&<div>{f.chinese}</div>}
+     <p className="meta">{[f.director,f.genres,v.cinema?'In Cinema':f.year,times[0]?.id!==v.id?'Rewatch':'',f.favorite?'已收藏':''].filter(Boolean).join(' · ')}</p>
+     <Review text={v.review}/>
+     {notes.map((p,i)=><section className="note" key={p.id}><div className="row"><small>Postscript {String(i+1).padStart(2,'0')}　{p.date.replaceAll('-','.')}</small><details><summary aria-label="后记操作">···</summary><div className="menu"><a href={'#edit-note/'+p.id}>编辑后记</a><button onClick={()=>{if(confirm('删除这篇后记？'))action(a=>{a.posts=a.posts.filter(x=>x.id!==p.id)})}}>删除后记</button></div></details></div><Review text={p.content}/></section>)}
+     <a className="subaction" href={'#note/'+v.id}>＋ Add Postscript</a>
+   </div></article>
+ }
+ const matched=all.filter(v=>{
+   const f=a!.films.find(f=>f.id===v.filmId)!
+   const content=[f.title,f.chinese,f.year,f.director,f.genres,v.date,v.review,...a!.posts.filter(p=>p.viewingId===v.id).map(p=>p.content)].join('\n').toLowerCase()
+   return content.includes(query.trim().toLowerCase())&&(only==='all'||(only==='fav'?f.favorite:only==='cinema'?v.cinema:!v.cinema))
+ }).sort((a,b)=>b.date.localeCompare(a.date))
+ const editModes=['new','rewatch','edit','film','note','edit-note']
+ const validEditor=page==='new'||(page==='edit-note'?a?.posts:page==='film'||page==='rewatch'?a?.films:all)?.some(x=>x.id===id)
+ return <div className="shell" style={props}><header><a className="brand" href="#journal">Film Journal<span>.</span></a><nav aria-label="主导航">{pages.map(([slug,label])=><a key={slug} href={'#'+slug} aria-current={page===slug?'page':undefined}>{label}</a>)}<a className="primary" href="#new">＋ New Entry</a></nav></header>
+ <div className="modebar">{logout?<><span>私人云端档案</span>　<button onClick={()=>logout().catch(()=>fail('退出失败，请重试。'))}>退出登录</button></>:<>本机演示档案 <span>仅存于此浏览器</span></>}</div>
+ {error&&<p role="alert">{error}</p>}
+ {!a?<p role="status">{error?'读取失败':'正在读取档案…'}</p>:page==='journal'&&group?<section><div className="mast"><div><div className="eyebrow">Viewing journal</div><h1>{year}<span>.</span></h1></div><div className="counter">{String(group.count).padStart(2,'0')} <span>films watched</span></div></div>
+ <div className="index"><label>年份 <select value={year} onChange={e=>{location.hash='journal';setYear(e.target.value)}}>{years.map(y=><option key={y}>{y}</option>)}</select></label><div>{Array.from(group.months.keys()).map(m=><button key={m} onClick={()=>document.getElementById('m-'+m)?.scrollIntoView()}>{monthName(m)}</button>)}</div></div>
+ {group.count===0&&<div className="empty"><h2>{all.length?'这一年还没有观影记录':'还没有观影记录'}</h2><p>从一部电影和它的观影日期开始，影评可以稍后补上。</p><a className="textlink" href="#new">写下观影记录</a></div>}
+ {Array.from(group.months,([m,items])=><section key={m} id={'m-'+m}><div className="month"><h2>{monthName(m)}.</h2><span>{String(items.length).padStart(2,'0')} films / {year}</span></div>{items.map(entry)}</section>)}</section>:
+ editModes.includes(page)&&validEditor?<Editor scope={store.scope} key={page+id} mode={page} id={id??''} archive={a} finish={go} save={save}/>:
+ page==='search'?<section><h1>Search Archive.</h1><label className="searchbox">关键词<input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="搜索片名、导演、影评或后记…"/></label>
+ <div className="filters">{[['all','全部'],['cinema','院线'],['home','非院线'],['fav','收藏']].map(([s,l])=><button key={s} aria-pressed={only===s} onClick={()=>setOnly(s)}>{l}</button>)}</div><p className="meta">{matched.length} 条观影记录</p>
+ {matched.map(v=>{const f=a.films.find(f=>f.id===v.filmId)!;return <a className="result" key={v.id} href={'#journal/'+v.id}><div><strong>{f.title}</strong><p>{[f.chinese,f.director,f.year].filter(Boolean).join(' · ')}</p></div><time>{v.date}</time></a>})}</section>:
+ page==='gallery'?<section><div className="row"><h1>Gallery.</h1><label>排序 <select value={sort} onChange={e=>setSort(e.target.value)}><option value="watched">观影日期</option><option value="year">上映年份</option><option value="title">片名</option></select></label></div>
+ {a.films.length===0&&<p className="empty">保存第一条观影记录后，电影海报会出现在这里。</p>}<div className="grid">{[...a.films].sort((a,b)=>sort==='title'?a.title.localeCompare(b.title):sort==='year'?b.year.localeCompare(a.year):(latest(b)[0]?.date??'').localeCompare(latest(a)[0]?.date??'')).map(f=><div key={f.id}><a href={latest(f)[0]?'#journal/'+latest(f)[0].id:'#rewatch/'+f.id}><Poster film={f}/><strong>{f.title}</strong></a><small>{f.year}</small>{latest(f).length>1&&<details><summary>选择观影记录</summary>{latest(f).map(v=><p key={v.id}><a href={'#journal/'+v.id}>{v.date}</a></p>)}</details>}</div>)}</div></section>:
+ page==='settings'?<section className="editor"><h1>Settings.</h1><h2>阅读排版</h2>{([['size','正文字号',14,26,1,'px'],['leading','行高',1.3,2.4,.1,''],['width','正文最大宽度',24,60,1,'em'],['indent','首行缩进',0,3,.5,'em'],['gap','段落间距',0,2,.1,'em']] as const).map(([k,label,min,max,step,unit])=><label className="range" key={k}>{label}<input type="range" min={min} max={max} step={step} value={prefs[k]} onChange={e=>{const next={...prefs,[k]:+e.target.value};setPrefs(next);try{localStorage.setItem(settingsKey,JSON.stringify(next))}catch{fail('阅读偏好未能保存。')}}}/><output>{prefs[k]}{unit}</output></label>)}<Review text={'散场以后，有些画面会在记忆里停留很久。\n\n下一次重看，也许会从另一个细节开始。'}/></section>:<p>未找到该记录。 <a href="#journal">返回 Journal</a></p>}
+ <footer>Film Journal<span>私人观影档案</span></footer></div>
+}

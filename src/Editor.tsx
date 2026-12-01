@@ -1,16 +1,17 @@
 import React,{useState} from 'react'
 import {Archive, today, uid} from './archive'
 import Review from './Review'
-export type Save=(edit:(a:Archive)=>void)=>Promise<void>
-type Props={archive:Archive; mode:string; id:string; save:Save; finish:(id:string,date:string)=>void}
-export default function Editor({archive,mode,id,save,finish}:Props){
+export type Save=(edit:(a:Archive)=>void,base?:Archive)=>Promise<void>
+type Props={scope:string; archive:Archive; mode:string; id:string; save:Save; finish:(id:string,date:string)=>void}
+export default function Editor({scope,archive,mode,id,save,finish}:Props){
   const viewing=archive.viewings.find(v=>v.id===id)
   const post=archive.posts.find(p=>p.id===id)
   const parent=mode==='edit-note'?archive.viewings.find(v=>v.id===post?.viewingId):viewing
   const note=mode==='note'||mode==='edit-note'
   const editFilm=mode==='film'
   const original=archive.films.find(f=>f.id===(mode==='rewatch'||editFilm?id:parent?.filmId))
-  const key='fj-demo-draft-v1:'+mode+':'+id
+  const [base]=useState(archive)
+  const key=scope+'-draft-v1:'+mode+':'+id
   const initial={filmId:original?.id??'', title:original?.title??'',chinese:original?.chinese??'',year:original?.year??'',director:original?.director??'',genres:original?.genres??'',poster:original?.poster??'', date:mode==='edit-note'?post!.date:mode==='edit'?viewing!.date:today(),cinema:mode==='edit'?!!viewing?.cinema:false,review:mode==='edit-note'?post!.content:mode==='edit'?viewing!.review:''}
   const [d,set]=useState<typeof initial>(()=>{try{return {...initial,...JSON.parse(localStorage.getItem(key)??'{}')}}catch{return initial}})
   const [status,setStatus]=useState(''),[preview,show]=useState(false),[busy,lock]=useState(false)
@@ -40,8 +41,8 @@ export default function Editor({archive,mode,id,save,finish}:Props){
         const values={date:d.date,filmId,review:d.review,cinema:d.cinema}
         if(mode==='edit'){const v=a.viewings.find(v=>v.id===id);if(!v)throw Error();Object.assign(v,values)}
         else a.viewings.push({id:viewId,...values})
-      })
-    }catch{lock(false);setStatus('保存失败，输入仍保留在页面中');return}
+      },base)
+    }catch(error){lock(false);setStatus(error instanceof Error&&error.message==='journal_conflict'?'另一台设备修改了这条记录。草稿已保留，请重新打开并核对后保存。':'保存失败，输入仍保留在页面中');return}
     try{localStorage.removeItem(key)}catch{}
     const target=editFilm?archive.viewings.find(v=>v.filmId===id):null
     finish(target?.id??viewId,target?.date??(note?parent!.date:d.date))

@@ -9,7 +9,7 @@ function nodes(tokens:Token[]):React.ReactNode {
   return tokens.map((t,i)=>{
     const children = 'tokens' in t && t.tokens ? nodes(t.tokens) : 'text' in t ? String(t.text) : ''
     switch(t.type) {
-      case 'text': return <React.Fragment key={i}>{t.tokens ? children : inlineText(t.text)}</React.Fragment>
+      case 'text': return <React.Fragment key={i}>{'tokens' in t && t.tokens ? children : inlineText(t.text)}</React.Fragment>
       case 'escape': return <React.Fragment key={i}>{inlineText(t.text)}</React.Fragment>
       case 'codespan': return <code key={i}>{inlineText(t.text)}</code>
       case 'paragraph': return <p key={i}>{children}</p>

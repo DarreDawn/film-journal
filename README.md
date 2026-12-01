@@ -1,10 +1,10 @@
 # Film Journal
 
-私人电影观影档案。当前交付为第一个本机试用版本。首次打开是空档案，页面标明演示模式。使用 React、TypeScript 和 Vite。
+私人电影观影档案。首页使用 Supabase 邮箱登录及私人云端档案。`demo.html` 是独立的本机试用入口。使用 React、TypeScript 和 Vite。
 
 ## 本地开发
 
-安装 Node.js 22 后，在项目目录执行 `npm install` 和 `npm run dev`。打开终端打印的地址。使用 `npm run build` 进行类型检查和静态构建，`npm run preview` 检查构建结果。静态资源使用相对路径，页面由 hash 定位。
+安装 Node.js 22 后，在项目目录执行 `npm ci` 和 `npm run dev`。打开终端打印的地址。使用 `npm run build` 进行类型检查和静态构建，`npm run preview` 检查构建结果。静态资源使用相对路径，页面由 hash 定位。
 
 ## 试用
 
@@ -12,10 +12,11 @@
 
 试用档案写入该浏览器当前来源的 IndexedDB；草稿和阅读偏好保存在 localStorage。清除网站数据或切换浏览器、地址会影响可见数据。请使用测试内容。演示数据不会自动导入正式账户。
 
-## 下一阶段
+## Supabase 初始化与验证
 
-正式版本将接入 Supabase Auth、PostgreSQL、Storage、跨设备草稿同步和 RLS，并用 Edge Function 调用 TMDB。当前没有填写密钥的步骤。TMDB 搜索、图片上传、完整备份与恢复、高级筛选、内部电影链接及正式发布仍待接入。GitHub Pages 的部署在正式联调时配置。
-
-## Supabase 数据库准备
-
-新项目的首个迁移位于 `supabase/migrations/202612010001_archive.sql`。通过 Supabase CLI 的迁移工作流应用，或在新项目的 SQL Editor 中执行一次。它建立电影、观影和后记三张核心表、所有者约束、索引和 RLS。设置 Auth 时关闭公开注册，在管理后台创建自己的用户。项目 URL 与 publishable key 可用于未来的前端配置；数据库密码和服务端 key 仅留在服务端。当前网页继续使用独立的本机档案，填写环境变量不会自动启用云端模式。
+1. 在项目的 Authentication 设置内关闭 Allow new users to sign up。在 Users 中手动创建自己的邮箱账户，确认邮箱。
+2. 在新库的 SQL Editor 中按文件名顺序各执行一次 `supabase/migrations/202612010001_archive.sql` 和 `supabase/migrations/202612010002_cloud_archive.sql`。通过 CLI 管理的项目也可用迁移命令按序应用。
+3. 首页已配置此项目的 URL 和 publishable key。切换项目时复制 `.env.example` 为 `.env.local` 并填入新的公开配置；重新启动或构建即可生效。
+4. 登录并保存一条记录，刷新并在另一台设备登录同一账户，检查观影日期、正文与后记。退出后应回到登录页。
+5. 正式档案存于关系表。保存通过一条 PostgreSQL 事务提交，检查被修改行是否过期。冲突时草稿保留在当前设备。阅读偏好和草稿按项目与账户在本机隔离。
+6. 已有本机演示数据继续从 demo.html 读取。TMDB、云端海报、完整备份与恢复及 Pages 发布将在后续阶段接入。
