@@ -11,6 +11,69 @@ function Poster({film}:{film:Film}){
   useEffect(()=>setFailed(false),[film.poster])
   return film.poster&&!failed?<img className="poster" loading="lazy" src={film.poster} alt={film.title+' 海报'} onError={()=>setFailed(true)}/>:<div className="placeholder poster" aria-label="暂无海报"><span>{film.title}</span></div>
 }
+function GalleryGrid({films, archive}:{films:Film[]; archive:Archive}) {
+  const [selectedId, selectFilm] = useState('')
+  const selected = films.find(film => film.id === selectedId)
+  return <>
+    <div className="grid">
+      {films.map(film => <button key={film.id} className="gallery-film" type="button"
+        aria-haspopup="dialog" aria-label={'查看影评：'+film.title+' '+film.year}
+        onClick={() => selectFilm(film.id)}>
+        <Poster film={film}/>
+        <strong>{film.title}</strong>
+        <small>{film.year}</small>
+      </button>)}
+    </div>
+    {selected && <GalleryReader key={selected.id} film={selected} archive={archive} onClose={() => selectFilm('')}/>}
+  </>
+}
+
+function GalleryReader({film, archive, onClose}:{film:Film; archive:Archive; onClose:()=>void}) {
+  const dialog = React.useRef<HTMLDialogElement>(null)
+  const records = archive.viewings.filter(v => v.filmId === film.id)
+    .reverse().sort((a,b) => b.date.localeCompare(a.date))
+  const [viewingId, selectViewing] = useState(records[0].id)
+  const viewing = records.find(v => v.id === viewingId) ?? records[0]
+  const notes = archive.posts.filter(p => p.viewingId === viewing.id)
+    .sort((a,b) => a.date.localeCompare(b.date))
+
+  React.useLayoutEffect(() => {
+    const reader = dialog.current!
+    const trigger = document.activeElement
+    reader.showModal()
+    return () => {
+      reader.close()
+      if (trigger instanceof HTMLElement) trigger.focus({preventScroll:true})
+    }
+  }, [])
+
+  return <dialog ref={dialog} className="gallery-reader" aria-labelledby="reader-title"
+    onClose={onClose} onClick={event => {
+      if (event.target === event.currentTarget) event.currentTarget.close()
+    }}>
+    <div className="reader-bar">
+      {records.length > 1
+        ? <select aria-label="选择观影记录" value={viewing.id} onChange={event => selectViewing(event.target.value)}>
+            {records.map((record,index) => <option key={record.id} value={record.id}>
+              {record.date} · 第 {records.length-index} 次观影
+            </option>)}
+          </select>
+        : <time dateTime={viewing.date}>{viewing.date}</time>}
+      <button type="button" aria-label="关闭影评" onClick={() => dialog.current?.close()}>关闭 ×</button>
+    </div>
+    <article key={viewing.id} className="reader-content" tabIndex={0}>
+      <h2 id="reader-title">{film.title}</h2>
+      {film.chinese && <div>{film.chinese}</div>}
+      <p className="meta">{[film.director,film.genres,viewing.cinema?'In Cinema':film.year].filter(Boolean).join(' · ')}</p>
+      {viewing.review.trim() ? <Review text={viewing.review}/> : <p className="meta">这次观影还没有写影评。</p>}
+      {notes.map((note,index) => <section key={note.id} className="note">
+        <div className="row"><small>Postscript {String(index+1).padStart(2,'0')}　{note.date.replaceAll('-','.')}</small></div>
+        <Review text={note.content}/>
+      </section>)}
+    </article>
+  </dialog>
+}
+
 const defaults={size:18,leading:1.8,width:40,indent:2,gap:0.8}
 export interface JournalStore {
   scope: string
@@ -113,7 +176,7 @@ export default function App({store, logout}:{store:JournalStore; logout?:()=>Pro
  <div className="filters">{[['all','全部'],['cinema','院线'],['home','非院线'],['fav','收藏']].map(([s,l])=><button key={s} aria-pressed={only===s} onClick={()=>setOnly(s)}>{l}</button>)}</div><p className="meta">{matched.length} 条观影记录</p>
  {matched.map(v=>{const f=a.films.find(f=>f.id===v.filmId)!;return <a className="result" key={v.id} href={'#journal/'+v.id}><div><strong>{f.title}</strong><p>{[f.chinese,f.director,f.year].filter(Boolean).join(' · ')}</p></div><time>{v.date}</time></a>})}</section>:
  page==='gallery'?<section><div className="row"><h1>Gallery.</h1><label>排序 <select value={sort} onChange={e=>setSort(e.target.value)}><option value="watched">观影日期</option><option value="year">上映年份</option><option value="title">片名</option></select></label></div>
- {galleryFilms.length===0&&<p className="empty">保存第一条观影记录后，电影海报会出现在这里。</p>}<div className="grid">{galleryFilms.sort((a,b)=>sort==='title'?a.title.localeCompare(b.title):sort==='year'?b.year.localeCompare(a.year):(latest(b)[0]?.date??'').localeCompare(latest(a)[0]?.date??'')).map(f=><div key={f.id}><a href={latest(f)[0]?'#journal/'+latest(f)[0].id:'#rewatch/'+f.id}><Poster film={f}/><strong>{f.title}</strong></a><small>{f.year}</small>{latest(f).length>1&&<details><summary>选择观影记录</summary>{latest(f).map(v=><p key={v.id}><a href={'#journal/'+v.id}>{v.date}</a></p>)}</details>}</div>)}</div></section>:
+ {galleryFilms.length===0&&<p className="empty">保存第一条观影记录后，电影海报会出现在这里。</p>}<GalleryGrid archive={a} films={galleryFilms.sort((a,b)=>sort==='title'?a.title.localeCompare(b.title):sort==='year'?b.year.localeCompare(a.year):(latest(b)[0]?.date??'').localeCompare(latest(a)[0]?.date??''))}/></section>:
  page==='settings'?<section className="editor"><h1>Settings.</h1><p className="meta"><a href="https://www.themoviedb.org/" rel="noreferrer" target="_blank">TMDB</a> · This product uses the TMDB API but is not endorsed or certified by TMDB.</p><h2>阅读排版</h2>{([['size','正文字号',14,26,1,'px'],['leading','行高',1.3,2.4,.1,''],['width','正文最大宽度',24,60,1,'em'],['indent','首行缩进',0,3,.5,'em'],['gap','段落间距',0,2,.1,'em']] as const).map(([k,label,min,max,step,unit])=><label className="range" key={k}>{label}<input type="range" min={min} max={max} step={step} value={prefs[k]} onChange={e=>{const next={...prefs,[k]:+e.target.value};setPrefs(next);try{localStorage.setItem(settingsKey,JSON.stringify(next))}catch{fail('阅读偏好未能保存。')}}}/><output>{prefs[k]}{unit}</output></label>)}<Review text={'散场以后，有些画面会在记忆里停留很久。\n\n下一次重看，也许会从另一个细节开始。'}/></section>:<p>未找到该记录。 <a href="#journal">返回 Journal</a></p>}
  <footer>Film Journal<span>私人观影档案</span></footer></div>
 }

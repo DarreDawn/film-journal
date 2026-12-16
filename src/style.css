@@ -10,3 +10,51 @@ details{position:relative}summary{font-size:.9rem}.row details summary{list-styl
 @media(max-width:700px){header{align-items:flex-start;flex-direction:column;gap:18px}nav{width:100%;justify-content:space-between;gap:5px}nav a{font-size:.85rem}nav .primary{padding:.5rem}.modebar{text-align:left}.mast{padding:35px 0 22px}.counter span{font-size:.8rem}.entry{grid-template-columns:76px minmax(0,1fr);gap:12px}.copy{display:contents}.entry>.poster{grid-column:1;grid-row:1/5}.copy>.row,.copy>h3,.copy>div:not(.prose),.copy>.meta{grid-column:2}.copy>.prose,.copy>.note,.copy>.subaction{grid-column:1/-1}.copy h3,.copy .meta{margin:0}.fields{grid-template-columns:1fr}.month>span{font-size:.82rem}.range{grid-template-columns:6em 1fr 3em}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .tmdb-result{display:flex;width:100%;gap:1rem;text-align:left;align-items:center;border-top:1px solid var(--line);padding:.8rem 0}.tmdb-result img{width:3.3rem;aspect-ratio:2/3;object-fit:contain}
 .pagination{display:flex;justify-content:center;align-items:center;gap:1.5rem;margin:2rem 0;font-size:.95rem}.pagination button{padding:.6rem}.pagination button:disabled{color:var(--line);cursor:default}
+
+.gallery-film {
+  padding:0;
+  text-align:left;
+  min-width:0;
+  align-self:start;
+}
+.gallery-film:hover strong {text-decoration:underline;text-underline-offset:.2em}
+html:has(.gallery-reader[open]) {overflow:hidden;scrollbar-gutter:stable}
+.gallery-reader {
+  --inset:clamp(20px,4vw,48px);
+  width:min(92vw,calc(var(--width) + 2 * var(--inset)));
+  max-width:none;
+  max-height:88vh;
+  max-height:88dvh;
+  padding:0;
+  border:0;
+  color:var(--ink);
+  background:var(--paper);
+  font-size:var(--size);
+  overflow:hidden;
+}
+.gallery-reader[open] {display:flex;flex-direction:column}
+.gallery-reader::backdrop {background:rgb(32 34 38 / 55%)}
+.reader-bar {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  padding:.65rem var(--inset);
+  border-bottom:1px solid var(--line);
+  font-size:.94rem;
+  flex-shrink:0;
+}
+.reader-bar button {min-height:44px}
+.reader-content {
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:1.55rem var(--inset) 2rem;
+  overflow-wrap:anywhere;
+}
+.reader-content h2 {margin:0 0 .4rem;line-height:1.15}
+.reader-content > .meta {margin:.8rem 0 1.5rem}
+.reader-content:focus-visible {outline-offset:-2px}
+@media(max-width:700px) {
+  .gallery-reader {width:96vw;max-height:94dvh}
+  .reader-bar {font-size:.875rem}
+}
