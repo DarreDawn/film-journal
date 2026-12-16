@@ -1,4 +1,4 @@
-:root{--paper:#f0f1f2;--panel:#dcdddf;--line:#a2a5aa;--muted:#626870;--ink:#202226;font-family:Inter,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;background:var(--paper);color:var(--ink);font-synthesis:none}
+:root{--paper:#f0f1f2;--panel:#dcdddf;--line:#a2a5aa;--muted:#626870;--ink:#202226;--cinema:#803F49;--ticket:#fff;font-family:Inter,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;background:var(--paper);color:var(--ink);font-synthesis:none}
 *{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit;color:inherit}button,select,summary{cursor:pointer}a{color:inherit;text-decoration:none}a:hover,.subaction:hover{text-decoration:underline;text-underline-offset:.25em}button{border:0;background:none;padding:.4rem .1rem}button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 .shell{max-width:1440px;margin:auto;padding:0 clamp(20px,5vw,82px);min-height:100vh;display:flex;flex-direction:column}.shell>section{flex:1}
 header,.row,.month,.index,.actions,.filters,.editorbar,.mast,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem}
@@ -27,8 +27,8 @@ details{position:relative}summary{font-size:.9rem}.row details summary{list-styl
   display:grid;
   place-items:center;
   padding-bottom:5px;
-  color:var(--ink);
-  background:var(--paper);
+  color:var(--ticket);
+  background:var(--cinema);
   clip-path:polygon(0 0,100% 0,100% 100%,50% 84%,0 100%);
 }
 .gallery-film:hover strong {text-decoration:underline;text-underline-offset:.2em}
