@@ -12,14 +12,29 @@ details{position:relative}summary{font-size:.9rem}.row details summary{list-styl
 .pagination{display:flex;justify-content:center;align-items:center;gap:1.5rem;margin:2rem 0;font-size:.95rem}.pagination button{padding:.6rem}.pagination button:disabled{color:var(--line);cursor:default}
 
 .gallery-film {
+  position:relative;
   padding:0;
   text-align:left;
   min-width:0;
   align-self:start;
 }
+.cinema-flag {
+  position:absolute;
+  top:0;
+  right:6%;
+  width:clamp(26px, 17%, 32px);
+  aspect-ratio:3/4;
+  display:grid;
+  place-items:center;
+  padding-bottom:5px;
+  color:var(--ink);
+  background:var(--paper);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 84%,0 100%);
+}
 .gallery-film:hover strong {text-decoration:underline;text-underline-offset:.2em}
 html:has(.gallery-reader[open]) {overflow:hidden;scrollbar-gutter:stable}
 .gallery-reader {
+  border-radius:15px;
   --inset:clamp(20px,4vw,48px);
   width:min(92vw,calc(var(--width) + 2 * var(--inset)));
   max-width:none;

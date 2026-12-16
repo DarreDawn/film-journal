@@ -13,13 +13,20 @@ function Poster({film}:{film:Film}){
 }
 function GalleryGrid({films, archive}:{films:Film[]; archive:Archive}) {
   const [selectedId, selectFilm] = useState('')
+  const cinemaIds = new Set(archive.viewings.filter(v => v.cinema).map(v => v.filmId))
   const selected = films.find(film => film.id === selectedId)
   return <>
     <div className="grid">
       {films.map(film => <button key={film.id} className="gallery-film" type="button"
-        aria-haspopup="dialog" aria-label={'查看影评：'+film.title+' '+film.year}
+        aria-haspopup="dialog" aria-label={'查看影评：'+film.title+' '+film.year+(cinemaIds.has(film.id) ? '，院线观影' : '')}
         onClick={() => selectFilm(film.id)}>
         <Poster film={film}/>
+        {cinemaIds.has(film.id) && <span className="cinema-flag" title="In Cinema · 院线观影" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+            <path d="M2 5h20v4.5a2.5 2.5 0 0 0 0 5V19H2v-4.5a2.5 2.5 0 0 0 0-5Z"/>
+            <path d="M15.5 5v14" strokeDasharray="2 2"/>
+          </svg>
+        </span>}
         <strong>{film.title}</strong>
         <small>{film.year}</small>
       </button>)}
@@ -177,6 +184,6 @@ export default function App({store, logout}:{store:JournalStore; logout?:()=>Pro
  {matched.map(v=>{const f=a.films.find(f=>f.id===v.filmId)!;return <a className="result" key={v.id} href={'#journal/'+v.id}><div><strong>{f.title}</strong><p>{[f.chinese,f.director,f.year].filter(Boolean).join(' · ')}</p></div><time>{v.date}</time></a>})}</section>:
  page==='gallery'?<section><div className="row"><h1>Gallery.</h1><label>排序 <select value={sort} onChange={e=>setSort(e.target.value)}><option value="watched">观影日期</option><option value="year">上映年份</option><option value="title">片名</option></select></label></div>
  {galleryFilms.length===0&&<p className="empty">保存第一条观影记录后，电影海报会出现在这里。</p>}<GalleryGrid archive={a} films={galleryFilms.sort((a,b)=>sort==='title'?a.title.localeCompare(b.title):sort==='year'?b.year.localeCompare(a.year):(latest(b)[0]?.date??'').localeCompare(latest(a)[0]?.date??''))}/></section>:
- page==='settings'?<section className="editor"><h1>Settings.</h1><p className="meta"><a href="https://www.themoviedb.org/" rel="noreferrer" target="_blank">TMDB</a> · This product uses the TMDB API but is not endorsed or certified by TMDB.</p><h2>阅读排版</h2>{([['size','正文字号',14,26,1,'px'],['leading','行高',1.3,2.4,.1,''],['width','正文最大宽度',24,60,1,'em'],['indent','首行缩进',0,3,.5,'em'],['gap','段落间距',0,2,.1,'em']] as const).map(([k,label,min,max,step,unit])=><label className="range" key={k}>{label}<input type="range" min={min} max={max} step={step} value={prefs[k]} onChange={e=>{const next={...prefs,[k]:+e.target.value};setPrefs(next);try{localStorage.setItem(settingsKey,JSON.stringify(next))}catch{fail('阅读偏好未能保存。')}}}/><output>{prefs[k]}{unit}</output></label>)}<Review text={'散场以后，有些画面会在记忆里停留很久。\n\n下一次重看，也许会从另一个细节开始。'}/></section>:<p>未找到该记录。 <a href="#journal">返回 Journal</a></p>}
+ page==='settings'?<section className="editor"><h1>Settings.</h1><p className="meta"><a href="https://www.themoviedb.org/" rel="noreferrer" target="_blank">TMDB</a> · This product uses the TMDB API but is not endorsed or certified by TMDB.</p><h2>阅读排版</h2>{([['size','正文字号',14,26,1,'px'],['leading','行高',1.3,2.4,.1,''],['width','正文最大宽度',24,60,1,'em'],['indent','首行缩进',0,3,.5,'em'],['gap','段落间距',0,2,.1,'em']] as const).map(([k,label,min,max,step,unit])=><label className="range" key={k}>{label}<input type="range" min={min} max={max} step={step} value={prefs[k]} onChange={e=>{const next={...prefs,[k]:+e.target.value};setPrefs(next);try{localStorage.setItem(settingsKey,JSON.stringify(next))}catch{fail('阅读偏好未能保存。')}}}/><output>{prefs[k]}{unit}</output></label>)}<Review text={'测试内容'.repeat(18)+'\n\n'+'测试内容'.repeat(14)}/></section>:<p>未找到该记录。 <a href="#journal">返回 Journal</a></p>}
  <footer>Film Journal<span>私人观影档案</span></footer></div>
 }
